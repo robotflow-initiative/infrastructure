@@ -50,19 +50,24 @@
 
   vars_prompt:
       - name: nvidia_driver_version
-        prompt: "Enter the version of the NVIDIA driver to install"
+        prompt: "Enter the version of the NVIDIA driver to install (e.g. 535, 580-open)"
         private: no
         default: "535"
 
   tasks:
+      - name: Parse driver version and variant
+        set_fact:
+            nvidia_driver_base: "{{ nvidia_driver_version.split('-')[0] }}"
+            nvidia_driver_suffix: "{{ '-' + nvidia_driver_version.split('-')[1] if '-' in nvidia_driver_version else '' }}"
+
       - name: Install NVIDIA Kernel Module
         apt:
-            name: nvidia-dkms-{{ nvidia_driver_version }}-server
+            name: "nvidia-dkms-{{ nvidia_driver_base }}-server{{ nvidia_driver_suffix }}"
             state: present
 
       - name: Install NVIDIA Driver
         apt:
-            name: nvidia-driver-{{ nvidia_driver_version }}-server
+            name: "nvidia-driver-{{ nvidia_driver_base }}-server{{ nvidia_driver_suffix }}"
             state: present
 
       - debug:

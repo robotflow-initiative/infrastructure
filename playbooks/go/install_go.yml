@@ -65,8 +65,7 @@
 
     - name: Remove any previous Go installation
       command: rm -rf /usr/local/go
-      args:
-        warn: false
+      ignore_errors: yes
 
     - name: Extract Golang archive
       unarchive:

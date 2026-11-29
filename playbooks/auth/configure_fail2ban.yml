@@ -1,0 +1,71 @@
+---
+- name: Configure Fail2Ban on Linux servers
+  hosts: all
+  become: yes
+  vars:
+    fail2ban_ignoreip: "127.0.0.1/8 ::1"
+    fail2ban_bantime: "24h"
+    fail2ban_findtime: "10m"
+    fail2ban_maxretry: 5
+    fail2ban_backend: "systemd"
+    # %(action_)s: only ban. Use %(action_mwl)s to send mail (requires a local MTA).
+    fail2ban_action: "%(action_)s"
+    fail2ban_destemail: "root@localhost"
+    fail2ban_sender: "fail2ban@{{ ansible_facts['fqdn'] }}"
+    fail2ban_sshd_port: "ssh"
+
+  tasks:
+    - name: Install EPEL repository on RedHat family
+      package:
+        name: epel-release
+        state: present
+      when: ansible_facts['os_family'] == "RedHat"
+
+    - name: Install Fail2Ban
+      package:
+        name: fail2ban
+        state: present
+      when: ansible_facts['os_family'] in ["Debian", "RedHat"]
+
+    - name: Install systemd firewall integration on RedHat family
+      package:
+        name: fail2ban-firewalld
+        state: present
+      when: ansible_facts['os_family'] == "RedHat"
+      ignore_errors: yes
+
+    - name: Deploy /etc/fail2ban/jail.local (overrides only, defaults stay in jail.conf)
+      copy:
+        dest: /etc/fail2ban/jail.local
+        owner: root
+        group: root
+        mode: "0644"
+        backup: yes
+        content: |
+          # Managed by Ansible - do not edit manually
+          [DEFAULT]
+          ignoreip = {{ fail2ban_ignoreip }}
+          bantime  = {{ fail2ban_bantime }}
+          findtime = {{ fail2ban_findtime }}
+          maxretry = {{ fail2ban_maxretry }}
+          backend  = {{ fail2ban_backend }}
+          destemail = {{ fail2ban_destemail }}
+          sender    = {{ fail2ban_sender }}
+          action    = {{ fail2ban_action }}
+
+          [sshd]
+          enabled = true
+          port    = {{ fail2ban_sshd_port }}
+      notify: Restart fail2ban
+
+    - name: Enable and start Fail2Ban service
+      systemd:
+        name: fail2ban
+        enabled: yes
+        state: started
+
+  handlers:
+    - name: Restart fail2ban
+      systemd:
+        name: fail2ban
+        state: restarted
